@@ -36,7 +36,7 @@ PurbayaLog memisahkan antarmuka ringan di sisi frontend dengan lapisan I/O nativ
 
 ## Tampilan Aplikasi
 
-Screenshot diambil langsung dari aplikasi (mode pengembangan browser) menggunakan data yang sedang tercatat.
+Screenshot diambil langsung dari aplikasi (mode pengembangan browser) menggunakan data contoh (dummy), sehingga data pribadi pengguna tidak ditampilkan.
 
 ### Dashboard
 
