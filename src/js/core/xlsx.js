@@ -177,8 +177,8 @@ function stylesXml(xlDate) {
     xf(1, 0, 1, 0, '<alignment horizontal="center" vertical="center" wrapText="1"/>'), // 16 BOLD_BORDER_CENTER
     xf(1, 0, 1, 0, '<alignment horizontal="left" vertical="center" wrapText="1"/>'), // 17 BOLD_BORDER_LEFT
     xf(1, 0, 1, 166, center), // 18 DURATION_BOLD
-    xf(0, 0, 1, 168, center), // 19 HOURS_NUM
-    xf(1, 0, 1, 168, center), // 20 HOURS_NUM_BOLD
+    xf(0, 0, 1, 0, center), // 19 HOURS_NUM
+    xf(1, 0, 1, 0, center), // 20 HOURS_NUM_BOLD
     xf(0, 3, 1, 0, center), // 21 MATRIX_BLUE
     xf(0, 4, 1, 0, center), // 22 MATRIX_YELLOW
     xf(0, 0, 0, 0, center), // 23 SIGN_CENTER
@@ -192,7 +192,7 @@ function stylesXml(xlDate) {
   ];
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
     + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + `<numFmts count="5"><numFmt numFmtId="164" formatCode="${escapeXml(xlDate)}"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="[h]:mm"/><numFmt numFmtId="167" formatCode="0.0%"/><numFmt numFmtId="168" formatCode="0.##"/></numFmts>`
+    + `<numFmts count="4"><numFmt numFmtId="164" formatCode="${escapeXml(xlDate)}"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="[h]:mm"/><numFmt numFmtId="167" formatCode="0.0%"/></numFmts>`
     + `<fonts count="${fonts.length}">${fonts.join('')}</fonts>`
     + '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
     + '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill>'
