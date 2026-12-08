@@ -1,5 +1,5 @@
 // Validasi input. Mengembalikan data bersih atau melempar ValidationError (pesan per field).
-import { DEFAULT_PROGRAM_TYPE, MAX_CATEGORY, MAX_SHORT, MAX_TEXT, MAX_TITLE, PRIORITIES, PROGRAM_TYPES, STATUSES } from './config.js';
+import { ATTENDANCE_STATUSES, DEFAULT_PROGRAM_TYPE, MAX_CATEGORY, MAX_SHORT, MAX_TEXT, MAX_TITLE, PRIORITIES, PROGRAM_TYPES, STATUSES } from './config.js';
 import { durationBetween, parseDate, parseTime, todayISO } from './dates.js';
 import { ValidationError } from './errors.js';
 
@@ -16,6 +16,8 @@ export const PROFILE_TEXT_FIELDS = [
   'supervisor_id',
   'academic_supervisor',
   'academic_supervisor_id',
+  'daily_hours_label',
+  'signing_place',
 ];
 const ACTIVITY_LABELS = { description: 'Deskripsi', result: 'Hasil', obstacle: 'Kendala', solution: 'Solusi', reflection: 'Refleksi' };
 
@@ -119,6 +121,43 @@ export function validateCategoryName(name) {
   const cleaned = String(name ?? '').trim();
   if (!cleaned) throw new ValidationError({ name: 'Nama kategori wajib diisi.' });
   if (cleaned.length > MAX_CATEGORY) throw new ValidationError({ name: `Nama kategori maksimal ${MAX_CATEGORY} karakter.` });
+  return cleaned;
+}
+
+export function validateAttendance(data) {
+  const errors = {};
+  const cleaned = {};
+  try {
+    cleaned.date = parseDate(data?.date);
+  } catch (e) {
+    errors.date = e.message;
+  }
+
+  const rawStatus = String(data?.status ?? '').trim() || 'present';
+  if (!Object.hasOwn(ATTENDANCE_STATUSES, rawStatus)) {
+    errors.status = 'Status kehadiran tidak valid.';
+  }
+  cleaned.status = rawStatus;
+
+  const rawIn = String(data?.check_in ?? '').trim();
+  const rawOut = String(data?.check_out ?? '').trim();
+  cleaned.check_in = '';
+  cleaned.check_out = '';
+
+  if (cleaned.status === 'present') {
+    if (rawIn) {
+      try { cleaned.check_in = parseTime(rawIn); } catch (e) { errors.check_in = `Jam datang: ${e.message}`; }
+    }
+    if (rawOut) {
+      try { cleaned.check_out = parseTime(rawOut); } catch (e) { errors.check_out = `Jam pulang: ${e.message}`; }
+    }
+    if (cleaned.check_in && cleaned.check_out && durationBetween(cleaned.check_in, cleaned.check_out) <= 0) {
+      errors.check_out = 'Jam pulang harus lebih besar dari jam datang.';
+    }
+  }
+
+  cleaned.note = text(data, 'note', MAX_SHORT, errors, 'Keterangan');
+  if (Object.keys(errors).length) throw new ValidationError(errors);
   return cleaned;
 }
 

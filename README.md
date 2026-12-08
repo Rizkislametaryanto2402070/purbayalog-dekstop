@@ -51,12 +51,15 @@ PurbayaLog memisahkan antarmuka ringan di sisi frontend dengan lapisan I/O nativ
 - **Dashboard Ringkas:** Rekap hari tercatat, total aktivitas, total jam kegiatan, grafik batang distribusi jam mingguan (SVG), distribusi kategori, serta pantauan deadline tugas.
 - **Catat Kegiatan:** Validasi input per kolom, perhitungan durasi otomatis, dan peringatan bila meninggalkan formulir yang belum tersimpan (saat pindah halaman maupun menutup jendela aplikasi).
 - **Riwayat & Kalender:** Pencarian cepat yang tersinkron dari *topbar*, filter kategori dan rentang tanggal, tampilan tabel berpaginasi, serta tampilan kalender interaktif.
+- **Kehadiran & Penanda Kalender:** Pencatatan status hadir (dengan preset shift pagi `08:00 - 16:00`, shift siang `13:00 - 16:00`, atau ambil dari kegiatan — dengan default pulang `16:00`), serta status `Tidak Hadir`, `Izin`, `Sakit`, atau `Libur` yang langsung mewarnai tanggal pada kalender.
 - **Manajemen Tugas:** Pengaturan prioritas, perubahan status langsung, dan penanda visual untuk tugas yang mendekati atau melewati tenggat waktu.
-- **Ekspor Laporan Excel (`.xlsx` — 5 Sheet):**
+- **Ekspor Laporan Excel (`.xlsx` — 7 Sheet Siap Print):**
   - *Data Kegiatan*: rincian harian lengkap dengan kolom `Ket.`, baris `JUMLAH JAM KEGIATAN`, dan blok pengesahan 3 pihak.
   - *Rekapitulasi*: ringkasan informasi mahasiswa, instansi/mitra, dan statistik per kategori.
   - *Daftar Tugas* & *Refleksi*: rangkuman progres tugas serta catatan pembelajaran/kendala/solusi.
   - *Matriks Program*: matriks bulanan tanggal `1`–`31` dikelompokkan per kategori, penanda warna hari aktif, akumulasi `JML Jam`, dan blok tanda tangan (**Pembimbing Instansi**, **Dosen Pembimbing**, dan **Mahasiswa**).
+  - *Daftar Hadir*: tabel mingguan **Senin s.d. Sabtu** lengkap dengan `MINGGU KE-`, kolom `DATANG` / `PULANG`, `PARAF PEMBIMBING INSTANSI`, serta keterangan status bila tidak hadir/libur.
+  - *Catatan Berkala*: ringkasan kegiatan mingguan (`No.`, `URAIAN KEGIATAN`, `KUANTITAS`, `HASIL`, `KET.`) dengan *page break* otomatis **1 minggu per halaman A4 Portrait** serta tanda tangan **Pembimbing Industri/Instansi** dan **Mahasiswa**.
   - Judul dan nama file otomatis menyesuaikan **Jenis program** di Pengaturan (`Umum`, `MBKM`, `PKL`, atau `Magang`).
 - **Backup & Restore (`.json`):** Ekspor cadangan data terverifikasi dan pemulihan aman dengan pembuatan salinan pengaman otomatis sebelum data aktif diganti.
 
@@ -97,7 +100,7 @@ Atau jalankan skrip otomatis `build_windows.bat` untuk menguji dan membangun ins
 ### Pengujian Otomatis
 
 ```bat
-npm run test        :: Menjalankan 64 unit test & integrasi UI JavaScript (node:test)
+npm run test        :: Menjalankan 66 unit test & integrasi UI JavaScript (node:test)
 npm run test:rust   :: Menjalankan 16 unit test modul inti Rust (cargo test)
 npm run test:all    :: Menjalankan seluruh pengujian JS dan Rust
 ```

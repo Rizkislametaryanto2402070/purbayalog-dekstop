@@ -220,7 +220,7 @@ test('integrasi penuh UI redesign: shell 2-kolom, dashboard bento, form, riwayat
   assert.equal(globalThis.document.title, 'PurbayaLog - Logbook Aktivitas Mahasiswa', 'judul jendela sesuai branding baru');
   assert.equal(topbarEl.querySelectorAll('.primary-nav-btn').length, 2, 'navigasi primer Overview dan Laporan');
   assert.ok(topbarEl.querySelector('.search-capsule'), 'search capsule tampil di topbar');
-  assert.equal(subtabsEl.querySelectorAll('.nav-item').length, 6, '6 subtab halaman utama');
+  assert.equal(subtabsEl.querySelectorAll('.nav-item').length, 7, '7 subtab halaman utama');
   assert.ok(sidebarEl.querySelector('.institution-chip'), 'chip identitas Politeknik Purbaya di panel kanan');
   assert.ok(sidebarEl.querySelector('.cal-grid'), 'kalender mini di panel kanan');
   assert.ok(sidebarEl.querySelector('.timeline-block'), 'pantauan deadline di panel kanan');
@@ -285,6 +285,7 @@ test('integrasi penuh UI redesign: shell 2-kolom, dashboard bento, form, riwayat
   assert.equal(topSearchInput.value, '', 'Reset filter di Riwayat mengosongkan pencarian topbar');
 
   // 5. Riwayat: urutan bawaan (Terbaru dulu), tabel, kalender
+  ctx.calMonth = '2026-11';
   await ctx.navigate('history');
   const historySelects = contentEl.querySelectorAll('select');
   assert.equal(historySelects[1].value, 'desc', 'filter Urutan default ke Terbaru dulu (desc)');
@@ -301,6 +302,22 @@ test('integrasi penuh UI redesign: shell 2-kolom, dashboard bento, form, riwayat
   segBtns[1].click();
   assert.ok(contentEl.querySelectorAll('.has').length >= 1, 'kalender menandai tanggal berisi kegiatan');
   segBtns[0].click();
+
+  // 5b. Kehadiran: catat ketidak-hadiran langsung mewarnai kalender panel kanan & kalender riwayat
+  await ctx.navigate('attendance', { date: '2026-11-05' });
+  const attSelect = contentEl.querySelector('select');
+  attSelect.value = 'permit';
+  const attInputs = contentEl.querySelectorAll('input');
+  attInputs[0].value = '05/11/2026';
+  attInputs[3].value = 'Izin urusan kampus';
+  assert.equal(ctx.current.save(), true, 'simpan ketidakhadiran berhasil');
+  ctx.calMonth = '2026-11';
+  ctx.selectedDate = '2026-11-02';
+  ctx.refreshSidebar();
+  assert.ok(sidebarEl.querySelector('.cal-day.is-absent'), 'hari tidak hadir langsung berubah warna di kalender mini');
+  await ctx.navigate('history');
+  contentEl.querySelectorAll('.seg-btn')[1].click();
+  assert.ok(contentEl.querySelector('.day.is-absent'), 'hari tidak hadir ditandai warna di kalender Riwayat');
 
   // 6. Manajemen Tugas: dialog modal tambah, ubah status, sinkronisasi panel kanan & kalender mini
   await ctx.navigate('tasks');

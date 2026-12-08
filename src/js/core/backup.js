@@ -2,7 +2,7 @@
 import { DATE_FORMATS, DEFAULT_PROGRAM_TYPE, PROGRAM_TYPES, SCHEMA_VERSION } from './config.js';
 import { BackupError } from './errors.js';
 import { APP_MARKER, LEGACY_APP_MARKERS, emptyState } from './store.js';
-import { PROFILE_TEXT_FIELDS, validateActivity, validateTask } from './validators.js';
+import { PROFILE_TEXT_FIELDS, validateActivity, validateAttendance, validateTask } from './validators.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -44,6 +44,20 @@ export function parseBackup(text) {
     seenTask.add(t.id);
     try { return { ...validateTask(t), id: t.id }; } catch (e) { throw new BackupError(`Tugas ke-${i + 1} tidak valid: ${e.message}`); }
   });
+
+  if (raw.attendance !== undefined) {
+    if (!Array.isArray(raw.attendance)) throw new BackupError('Berkas tidak lengkap: bagian "attendance" tidak valid.');
+    const seenAtt = new Set();
+    state.attendance = raw.attendance.map((item, i) => {
+      if (!isObj(item)) throw new BackupError(`Kehadiran ke-${i + 1} tidak valid.`);
+      try {
+        const cleaned = validateAttendance(item);
+        if (seenAtt.has(cleaned.date)) throw new Error(`tanggal duplikat ${cleaned.date}`);
+        seenAtt.add(cleaned.date);
+        return cleaned;
+      } catch (e) { throw new BackupError(`Kehadiran ke-${i + 1} tidak valid: ${e.message}`); }
+    }).sort((a, b) => a.date.localeCompare(b.date));
+  }
 
   for (const key of [...PROFILE_TEXT_FIELDS, 'internship_start', 'internship_end']) {
     state.profile[key] = typeof raw.profile[key] === 'string' ? raw.profile[key] : '';

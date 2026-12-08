@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateActivity, validateTask, validateProfile, validateCategoryName } from '../src/js/core/validators.js';
+import { validateActivity, validateAttendance, validateTask, validateProfile, validateCategoryName } from '../src/js/core/validators.js';
 import { ValidationError } from '../src/js/core/errors.js';
 import { act } from './helpers.mjs';
 
@@ -85,4 +85,15 @@ test('nama kategori', () => {
   assert.equal(validateCategoryName('  Baru '), 'Baru');
   assert.throws(() => validateCategoryName('  '), ValidationError);
   assert.throws(() => validateCategoryName('x'.repeat(41)), ValidationError);
+});
+
+test('kehadiran: hadir opsional jam, status tidak hadir mengosongkan jam, validasi jam pulang <= datang', () => {
+  const presentEmpty = validateAttendance({ date: '02/11/2026', status: 'present' });
+  assert.deepEqual(presentEmpty, { date: '2026-11-02', status: 'present', check_in: '', check_out: '', note: '' });
+  const presentShift = validateAttendance({ date: '03/11/2026', status: 'present', check_in: '13:00', check_out: '16:00', note: ' Shift siang ' });
+  assert.deepEqual(presentShift, { date: '2026-11-03', status: 'present', check_in: '13:00', check_out: '16:00', note: 'Shift siang' });
+  const permit = validateAttendance({ date: '04/11/2026', status: 'permit', check_in: '08:00', check_out: '16:00', note: 'Izin kampus' });
+  assert.deepEqual(permit, { date: '2026-11-04', status: 'permit', check_in: '', check_out: '', note: 'Izin kampus' });
+  assert.ok(errs(() => validateAttendance({ date: '05/11/2026', status: 'present', check_in: '16:00', check_out: '08:00' })).check_out);
+  assert.ok(errs(() => validateAttendance({ date: '05/11/2026', status: 'unknown' })).status);
 });

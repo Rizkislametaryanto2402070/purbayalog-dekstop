@@ -18,6 +18,17 @@ export const DEFAULT_CATEGORIES = Object.freeze([
 ]);
 export const PRIORITIES = Object.freeze({ low: 'Rendah', medium: 'Sedang', high: 'Tinggi' });
 export const STATUSES = Object.freeze({ todo: 'Belum dikerjakan', in_progress: 'Dalam proses', done: 'Selesai' });
+export const ATTENDANCE_STATUSES = Object.freeze({
+  present: 'Hadir',
+  absent: 'Tidak Hadir',
+  permit: 'Izin',
+  sick: 'Sakit',
+  holiday: 'Libur',
+});
+export const ABSENT_ATTENDANCE_STATUSES = Object.freeze(['absent', 'permit', 'sick']);
+export const DEFAULT_CHECK_OUT_TIME = '16:00';
+export const DEFAULT_DAILY_HOURS_LABEL = '8 jam praktik per hari';
+export const DEFAULT_SIGNING_PLACE = 'Tegal';
 
 // [contoh, format tanggal Excel]
 export const DATE_FORMATS = Object.freeze({
@@ -51,4 +62,6 @@ export const PROFILE_FIELDS = Object.freeze([
   ['supervisor_id', 'NIP / BNIP pembimbing instansi'],
   ['academic_supervisor', 'Dosen pembimbing'],
   ['academic_supervisor_id', 'NUPTK / NIDN dosen pembimbing'],
+  ['daily_hours_label', 'Lama pelaksanaan harian'],
+  ['signing_place', 'Kota pengesahan'],
 ]);

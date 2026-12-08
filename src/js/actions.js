@@ -19,9 +19,18 @@ export async function exportReport({ store, period, scope }) {
   const report = buildReport(store, effective);
   const JSZip = globalThis.JSZip;
   if (!JSZip) throw new ExportError('Komponen JSZip tidak termuat.');
+  const attendance = store.listAttendance({ dateFrom: effective.start, dateTo: effective.end });
   const bytes = await buildWorkbook(JSZip, {
-    profile: store.getProfile(), periodLabel: effective.label, activities: report.activities, tasks: report.tasks,
-    summary: report, dateFormat: store.dateFormat, sheets: def.sheets,
+    profile: store.getProfile(),
+    periodLabel: effective.label,
+    periodStart: effective.start,
+    periodEnd: effective.end,
+    activities: report.activities,
+    tasks: report.tasks,
+    attendance,
+    summary: report,
+    dateFormat: store.dateFormat,
+    sheets: def.sheets,
   });
   const profile = store.getProfile();
   const path = await platform.pickSavePath({

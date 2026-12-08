@@ -7,10 +7,12 @@ import { BackupError } from '../src/js/core/errors.js';
 test('snapshot -> parseBackup mengembalikan data identik', () => {
   const s = seededStore();
   s.setProfile({ full_name: 'Skyriz', internship_start: '01/10/2026' });
+  s.setAttendance({ date: '04/11/2026', status: 'sick', note: 'Demam' });
   s.setTheme('dark');
   const restored = new DataStore(parseBackup(s.snapshot()));
   assert.deepEqual(restored.listActivities(), s.listActivities());
   assert.deepEqual(restored.listTasks(), s.listTasks());
+  assert.deepEqual(restored.listAttendance(), s.listAttendance());
   assert.equal(restored.theme, 'dark');
   assert.equal(restored.getProfile().full_name, 'Skyriz');
   assert.equal(restored.createActivity({ ...restored.listActivities()[0], title: 'Baru' }) > 3, true);
@@ -22,8 +24,10 @@ test('berkas rusak / bukan JSON / bukan PurbayaLog ditolak; backup lama MagangLo
   }
   const legacy = JSON.parse(seededStore().snapshot());
   legacy.app = 'MagangLog';
+  delete legacy.attendance;
   const restoredLegacy = new DataStore(parseBackup(JSON.stringify(legacy)));
   assert.equal(restoredLegacy.listActivities().length, 3);
+  assert.deepEqual(restoredLegacy.listAttendance(), []);
 });
 
 test('versi lebih baru ditolak dengan pesan jelas', () => {

@@ -243,7 +243,7 @@ export function reportsPage(ctx) {
         'div',
         {},
         h('h1', { class: 'workspace-title', text: 'Laporan & Rekap' }),
-        h('p', { class: 'workspace-subtitle', text: 'Rekap kegiatan per periode dan export ke Excel OpenXML (4 Sheet).' })
+        h('p', { class: 'workspace-subtitle', text: 'Rekap kegiatan per periode dan export ke Excel OpenXML (7 Sheet).' })
       )
     ),
     h(

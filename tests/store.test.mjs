@@ -147,3 +147,18 @@ test('kegagalan simpan dilaporkan dan tidak menghentikan antrean', async () => {
   assert.deepEqual(errors, ['disk penuh']);
   assert.equal(calls, 2);
 });
+
+test('kehadiran: upsert per tanggal, filter, map, counts, dan hapus', () => {
+  const s = new DataStore();
+  s.setAttendance({ date: '03/11/2026', status: 'permit', note: 'Acara kampus' });
+  s.setAttendance({ date: '02/11/2026', status: 'present', check_in: '08:00', check_out: '16:00' });
+  s.setAttendance({ date: '02/11/2026', status: 'present', check_in: '13:00', check_out: '16:00' });
+  s.setAttendance({ date: '04/11/2026', status: 'holiday', note: 'Tanggal merah' });
+  assert.equal(s.listAttendance().length, 3);
+  assert.equal(s.getAttendance('2026-11-02').check_in, '13:00');
+  assert.equal(s.attendanceMap().get('2026-11-03').status, 'permit');
+  assert.deepEqual(s.attendanceCounts(), { present: 1, absent: 0, permit: 1, sick: 0, holiday: 1, total_absent: 1, total: 3 });
+  assert.equal(s.deleteAttendance('2026-11-04'), true);
+  assert.equal(s.deleteAttendance('2026-11-04'), false);
+  assert.equal(s.listAttendance().length, 2);
+});

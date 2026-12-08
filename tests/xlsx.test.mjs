@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSZip, seededStore, DataStore } from './helpers.mjs';
-import { buildWorkbook, colLetter, defaultFilename, escapeXml, ALL_SHEETS, SHEET_MATRIX, SHEET_SUMMARY, SHEET_TASKS, EXPORT_SCOPES } from '../src/js/core/xlsx.js';
+import {
+  buildWorkbook, colLetter, defaultFilename, escapeXml, ALL_SHEETS,
+  SHEET_ATTENDANCE, SHEET_MATRIX, SHEET_PERIODIC, SHEET_SUMMARY, SHEET_TASKS, EXPORT_SCOPES,
+} from '../src/js/core/xlsx.js';
 import { buildReport, makePeriod } from '../src/js/core/report.js';
 
 async function build(store, opts = {}) {
@@ -9,7 +12,14 @@ async function build(store, opts = {}) {
   const report = buildReport(store, period);
   const bytes = await buildWorkbook(JSZip, {
     profile: { full_name: 'Skyriz Uji', internship_start: '2026-10-01', internship_end: '2026-12-31' },
-    periodLabel: period.label, activities: report.activities, tasks: report.tasks, summary: report, ...opts,
+    periodLabel: period.label,
+    periodStart: period.start,
+    periodEnd: period.end,
+    activities: report.activities,
+    tasks: report.tasks,
+    attendance: store.listAttendance({ dateFrom: period.start, dateTo: period.end }),
+    summary: report,
+    ...opts,
   });
   const zip = await JSZip.loadAsync(bytes);
   return { bytes, zip, report };
@@ -20,14 +30,14 @@ test('paket zip memiliki bagian OpenXML wajib dan [Content_Types].xml pertama', 
   const { zip, bytes } = await build(seededStore());
   assert.deepEqual([bytes[0], bytes[1]], [0x50, 0x4b]);
   for (const n of ['[Content_Types].xml', '_rels/.rels', 'xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/styles.xml',
-    'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet4.xml', 'xl/worksheets/sheet5.xml', 'docProps/core.xml']) assert.ok(zip.file(n), n);
+    'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet5.xml', 'xl/worksheets/sheet6.xml', 'xl/worksheets/sheet7.xml', 'docProps/core.xml']) assert.ok(zip.file(n), n);
 });
 
-test('workbook memuat lima sheet bernama sesuai spesifikasi', async () => {
+test('workbook memuat tujuh sheet bernama sesuai spesifikasi', async () => {
   const { zip } = await build(seededStore());
   const wb = await text(zip, 'xl/workbook.xml');
   const names = [...wb.matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(names, ['Data Kegiatan', 'Rekapitulasi', 'Daftar Tugas', 'Refleksi', 'Matriks Program']);
+  assert.deepEqual(names, ['Data Kegiatan', 'Rekapitulasi', 'Daftar Tugas', 'Refleksi', 'Matriks Program', 'Daftar Hadir', 'Catatan Berkala']);
   assert.match(wb, /_xlnm\._FilterDatabase/);
   assert.match(wb, /_xlnm\.Print_Titles/);
 });
@@ -91,7 +101,7 @@ test('export tanpa data tetap menghasilkan berkas valid dengan header', async ()
   assert.match(await text(zip, 'xl/worksheets/sheet5.xml'), /MATRIKS PROGRAM KEGIATAN DI INSTANSI/);
 });
 
-test('cakupan export: rekap saja, tugas saja, dan matriks saja', async () => {
+test('cakupan export: rekap saja, tugas saja, matriks saja, daftar hadir, dan catatan berkala', async () => {
   const a = await build(seededStore(), { sheets: EXPORT_SCOPES.recap.sheets });
   assert.deepEqual([...(await text(a.zip, 'xl/workbook.xml')).matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1]), [SHEET_SUMMARY]);
   const b = await build(seededStore(), { sheets: EXPORT_SCOPES.tasks.sheets });
@@ -99,6 +109,10 @@ test('cakupan export: rekap saja, tugas saja, dan matriks saja', async () => {
   assert.match(await text(b.zip, 'xl/workbook.xml'), new RegExp(SHEET_TASKS));
   const m = await build(seededStore(), { sheets: EXPORT_SCOPES.matrix.sheets });
   assert.deepEqual([...(await text(m.zip, 'xl/workbook.xml')).matchAll(/<sheet name="([^"]+)"/g)].map((x) => x[1]), [SHEET_MATRIX]);
+  const att = await build(seededStore(), { sheets: EXPORT_SCOPES.attendance.sheets });
+  assert.deepEqual([...(await text(att.zip, 'xl/workbook.xml')).matchAll(/<sheet name="([^"]+)"/g)].map((x) => x[1]), [SHEET_ATTENDANCE]);
+  const per = await build(seededStore(), { sheets: EXPORT_SCOPES.periodic.sheets });
+  assert.deepEqual([...(await text(per.zip, 'xl/workbook.xml')).matchAll(/<sheet name="([^"]+)"/g)].map((x) => x[1]), [SHEET_PERIODIC]);
   await assert.rejects(build(seededStore(), { sheets: [] }), /setidaknya satu/);
 });
 
@@ -121,9 +135,14 @@ test('utilitas: huruf kolom, escape, nama berkas bawaan dan judul program', asyn
   assert.equal(defaultFilename('Budi', '2026-11-02', 'mbkm'), 'Laporan_MBKM_Budi_20261102.xlsx');
   assert.equal(defaultFilename('Budi', '2026-11-02', 'pkl'), 'Laporan_PKL_Budi_20261102.xlsx');
   assert.equal(defaultFilename('Budi', '2026-11-02', 'magang'), 'Laporan_Magang_Budi_20261102.xlsx');
-  assert.equal(ALL_SHEETS.length, 5);
+  assert.equal(ALL_SHEETS.length, 7);
 
-  const mbkm = await build(seededStore(), {
+  const s = seededStore();
+  s.setAttendance({ date: '02/11/2026', status: 'present', check_in: '08:00', check_out: '16:00' });
+  s.setAttendance({ date: '04/11/2026', status: 'permit', note: 'Urusan keluarga' });
+  s.createActivity({ title: 'Kegiatan pekan berikut', date: '09/11/2026', start_time: '09:00', end_time: '12:00', category_id: 1, result: 'Draft awal' });
+
+  const mbkm = await build(s, {
     profile: {
       full_name: 'Skyriz',
       student_id: '20671126',
@@ -133,6 +152,8 @@ test('utilitas: huruf kolom, escape, nama berkas bawaan dan judul program', asyn
       supervisor_id: 'NIP.199003152018011005',
       academic_supervisor: 'Dr. Arif Wicaksono, S.Kom., M.T.',
       academic_supervisor_id: 'NIDN.0612078502',
+      daily_hours_label: '8 jam praktik per hari',
+      signing_place: 'Tegal',
       program_type: 'mbkm',
     },
   });
@@ -152,4 +173,23 @@ test('utilitas: huruf kolom, escape, nama berkas bawaan dan judul program', asyn
   assert.match(matrixXml, /NIDN\.0612078502/);
   assert.match(matrixXml, /NIM\.20671126/);
   assert.match(matrixXml, /JUMLAH JAM KEGIATAN/);
+
+  const attXml = await text(mbkm.zip, 'xl/worksheets/sheet6.xml');
+  assert.match(attXml, /DAFTAR HADIR MAHASISWA MBKM/);
+  assert.match(attXml, /MINGGU KE-/);
+  assert.match(attXml, /PARAF PEMBIMBING INSTANSI/);
+  assert.match(attXml, /Sabtu, 07 November 2026/); // Senin-Sabtu disertakan
+  assert.match(attXml, /08:00/);
+  assert.match(attXml, /16:00/);
+  assert.match(attXml, /Izin/);
+  assert.match(attXml, /Urusan keluarga/);
+
+  const perXml = await text(mbkm.zip, 'xl/worksheets/sheet7.xml');
+  assert.match(perXml, /CATATAN KEGIATAN BERKALA MBKM/);
+  assert.match(perXml, /8 jam praktik per hari/);
+  assert.match(perXml, /URAIAN KEGIATAN/);
+  assert.match(perXml, /KUANTITAS/);
+  assert.match(perXml, /Pembimbing Industri atau Instansi/);
+  assert.match(perXml, /Tegal, /);
+  assert.match(perXml, /<rowBreaks count="1" manualBreakCount="1">/); // 2 minggu -> 1 page break
 });

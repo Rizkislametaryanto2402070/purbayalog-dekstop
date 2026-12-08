@@ -1,12 +1,12 @@
 // Penyimpanan data dalam memori + persistensi lewat adapter (Rust: berkas JSON atomik).
 import {
-  DATE_FORMATS, DEADLINE_WARNING_DAYS, DEFAULT_CATEGORIES, DEFAULT_DATE_FORMAT, DEFAULT_PROGRAM_TYPE, PAGE_SIZE, PRIORITIES, SCHEMA_VERSION, STATUSES,
+  ABSENT_ATTENDANCE_STATUSES, ATTENDANCE_STATUSES, DATE_FORMATS, DEADLINE_WARNING_DAYS, DEFAULT_CATEGORIES, DEFAULT_DATE_FORMAT, DEFAULT_PROGRAM_TYPE, PAGE_SIZE, PRIORITIES, SCHEMA_VERSION, STATUSES,
 } from './config.js';
 import { addDays, todayISO } from './dates.js';
 import { NotFoundError, ValidationError } from './errors.js';
 import { paginate } from './helpers.js';
 import {
-  PROFILE_TEXT_FIELDS, validateActivity, validateCategoryName, validateProfile, validateTask,
+  PROFILE_TEXT_FIELDS, validateActivity, validateAttendance, validateCategoryName, validateProfile, validateTask,
 } from './validators.js';
 
 export const APP_MARKER = 'PurbayaLog';
@@ -25,6 +25,7 @@ export function emptyState() {
     categories: DEFAULT_CATEGORIES.map((name, i) => ({ id: i + 1, name })),
     activities: [],
     tasks: [],
+    attendance: [],
   };
 }
 
@@ -239,6 +240,70 @@ export class DataStore {
   tasksForPeriod(start, end) {
     return this.listTasks().filter((t) => (t.created_at >= start && t.created_at <= end)
       || (t.deadline && t.deadline >= start && t.deadline <= end));
+  }
+
+  // ------------------------------------------------------------- kehadiran
+  _attendanceList() {
+    if (!Array.isArray(this.state.attendance)) this.state.attendance = [];
+    return this.state.attendance;
+  }
+
+  setAttendance(data) {
+    const cleaned = validateAttendance(data);
+    const list = this._attendanceList();
+    const idx = list.findIndex((x) => x.date === cleaned.date);
+    if (idx >= 0) list[idx] = cleaned;
+    else {
+      list.push(cleaned);
+      list.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    this._touch();
+    return cleaned.date;
+  }
+
+  getAttendance(date) {
+    const found = this._attendanceList().find((x) => x.date === date);
+    return found ? { ...found } : null;
+  }
+
+  deleteAttendance(date) {
+    const list = this._attendanceList();
+    const idx = list.findIndex((x) => x.date === date);
+    if (idx < 0) return false;
+    list.splice(idx, 1);
+    this._touch();
+    return true;
+  }
+
+  listAttendance({ dateFrom = null, dateTo = null, status = null, newestFirst = false } = {}) {
+    const rows = this._attendanceList().filter((a) => (
+      (!dateFrom || a.date >= dateFrom)
+      && (!dateTo || a.date <= dateTo)
+      && (!status || a.status === status)
+    ));
+    const ordered = newestFirst ? [...rows].reverse() : rows;
+    return ordered.map((a) => ({ ...a }));
+  }
+
+  attendanceMap() {
+    const map = new Map();
+    for (const a of this._attendanceList()) map.set(a.date, { ...a });
+    return map;
+  }
+
+  attendanceCounts({ dateFrom = null, dateTo = null } = {}) {
+    const counts = {
+      ...Object.fromEntries(Object.keys(ATTENDANCE_STATUSES).map((k) => [k, 0])),
+      total_absent: 0,
+      total: 0,
+    };
+    for (const a of this._attendanceList()) {
+      if ((dateFrom && a.date < dateFrom) || (dateTo && a.date > dateTo)) continue;
+      if (Object.hasOwn(counts, a.status)) counts[a.status] += 1;
+      if (ABSENT_ATTENDANCE_STATUSES.includes(a.status)) counts.total_absent += 1;
+      counts.total += 1;
+    }
+    return counts;
   }
 
   // ----------------------------------------------------- profil & pengaturan

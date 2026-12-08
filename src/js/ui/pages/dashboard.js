@@ -233,7 +233,7 @@ export function dashboardPage(ctx) {
         'div',
         {},
         h('div', { class: 'teal-title', style: 'font-size:14.5px', text: 'Ekspor Excel (.xlsx)' }),
-        h('div', { class: 'teal-sub', text: 'Logbook & Matriks Program (5 Sheet)' })
+        h('div', { class: 'teal-sub', text: 'Logbook, Daftar Hadir & Berkala (7 Sheet)' })
       ),
       h(
         'div',

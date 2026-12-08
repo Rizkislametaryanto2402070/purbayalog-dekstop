@@ -1,9 +1,10 @@
 // Pembuat berkas .xlsx (OpenXML SpreadsheetML) memakai JSZip. Tanpa akses jaringan atau data.
 // Struktur dan gaya mengikuti versi Python: 4 sheet, tanggal asli, durasi [h]:mm, freeze pane, filter, setup cetak.
 import {
-  DATE_FORMATS, DEFAULT_DATE_FORMAT, DEFAULT_PROGRAM_TYPE, DEFAULT_REPORT_OWNER, PRIORITIES, PROGRAM_TYPES, STATUSES, APP_NAME,
+  APP_NAME, ATTENDANCE_STATUSES, DATE_FORMATS, DEFAULT_DAILY_HOURS_LABEL, DEFAULT_DATE_FORMAT,
+  DEFAULT_PROGRAM_TYPE, DEFAULT_REPORT_OWNER, DEFAULT_SIGNING_PLACE, PRIORITIES, PROGRAM_TYPES, STATUSES,
 } from './config.js';
-import { MONTHS, dayName, excelSerial, formatDate, todayISO } from './dates.js';
+import { MONTHS, addDays, dayName, excelSerial, formatDate, monthRange, todayISO, weekday } from './dates.js';
 import { ExportError } from './errors.js';
 import { safeFilename } from './helpers.js';
 
@@ -12,12 +13,18 @@ export const SHEET_SUMMARY = 'Rekapitulasi';
 export const SHEET_TASKS = 'Daftar Tugas';
 export const SHEET_REFLECTION = 'Refleksi';
 export const SHEET_MATRIX = 'Matriks Program';
-export const ALL_SHEETS = [SHEET_ACTIVITIES, SHEET_SUMMARY, SHEET_TASKS, SHEET_REFLECTION, SHEET_MATRIX];
+export const SHEET_ATTENDANCE = 'Daftar Hadir';
+export const SHEET_PERIODIC = 'Catatan Berkala';
+export const ALL_SHEETS = [
+  SHEET_ACTIVITIES, SHEET_SUMMARY, SHEET_TASKS, SHEET_REFLECTION, SHEET_MATRIX, SHEET_ATTENDANCE, SHEET_PERIODIC,
+];
 
 export const EXPORT_SCOPES = {
-  all: { label: 'Seluruh kegiatan', sheets: ALL_SHEETS, wholeData: true },
-  period: { label: 'Kegiatan pada periode terpilih', sheets: ALL_SHEETS, wholeData: false },
+  all: { label: 'Seluruh kegiatan (7 Sheet)', sheets: ALL_SHEETS, wholeData: true },
+  period: { label: 'Kegiatan pada periode terpilih (7 Sheet)', sheets: ALL_SHEETS, wholeData: false },
   matrix: { label: 'Matriks program kegiatan', sheets: [SHEET_MATRIX], wholeData: false },
+  attendance: { label: 'Daftar hadir mahasiswa', sheets: [SHEET_ATTENDANCE], wholeData: false },
+  periodic: { label: 'Catatan kegiatan berkala', sheets: [SHEET_PERIODIC], wholeData: false },
   recap: { label: 'Rekapitulasi periode terpilih', sheets: [SHEET_SUMMARY], wholeData: false },
   tasks: { label: 'Daftar tugas', sheets: [SHEET_TASKS], wholeData: false },
 };
@@ -33,6 +40,7 @@ const S = {
   TITLE_CENTER: 15, BOLD_BORDER_CENTER: 16, BOLD_BORDER_LEFT: 17, DURATION_BOLD: 18,
   HOURS_NUM: 19, HOURS_NUM_BOLD: 20, MATRIX_BLUE: 21, MATRIX_YELLOW: 22,
   SIGN_CENTER: 23, SIGN_NAME: 24, SIGN_ID: 25,
+  SUBTITLE_CENTER: 26, ATT_ABSENT: 27, ATT_HOLIDAY: 28, BODY_LEFT_VCENTER: 29, SIGN_LEFT: 30,
 };
 
 export function colLetter(n) {
@@ -71,6 +79,7 @@ class Sheet {
     this.freeze = null; // {col,row} sel kiri-atas area bergulir
     this.filter = null;
     this.printTitleRow = null;
+    this.rowBreaks = [];
     this.landscape = true;
     this.maxRow = 0;
     this.maxCol = 1;
@@ -100,6 +109,9 @@ class Sheet {
       ? `<cols>${this.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
     const merges = this.merges.length
       ? `<mergeCells count="${this.merges.length}">${this.merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '';
+    const breaks = this.rowBreaks.length
+      ? `<rowBreaks count="${this.rowBreaks.length}" manualBreakCount="${this.rowBreaks.length}">${this.rowBreaks.map((r) => `<brk id="${r}" max="16383" man="1"/>`).join('')}</rowBreaks>`
+      : '';
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
       + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
       + '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
@@ -113,6 +125,7 @@ class Sheet {
       + '<printOptions horizontalCentered="1"/>'
       + '<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
       + `<pageSetup paperSize="9" orientation="${this.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`
+      + breaks
       + '</worksheet>';
   }
 }
@@ -137,6 +150,7 @@ function stylesXml(xlDate) {
     font('<b/>', 12),
     font('', 10, '333333'),
     font('<b/><u/>', 11),
+    font('<b/>', 11, 'B91C1C'),
   ];
   const xf = (fontId, fillId, borderId, numFmtId, align) => `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0"`
     + `${numFmtId ? ' applyNumberFormat="1"' : ''}${fontId ? ' applyFont="1"' : ''}${fillId ? ' applyFill="1"' : ''}${borderId ? ' applyBorder="1"' : ''}${align ? ' applyAlignment="1">' + align + '</xf>' : '/>'}`;
@@ -170,15 +184,21 @@ function stylesXml(xlDate) {
     xf(0, 0, 0, 0, center), // 23 SIGN_CENTER
     xf(4, 0, 0, 0, center), // 24 SIGN_NAME
     xf(1, 0, 0, 0, center), // 25 SIGN_ID
+    xf(1, 0, 0, 0, center), // 26 SUBTITLE_CENTER
+    xf(5, 5, 1, 0, center), // 27 ATT_ABSENT
+    xf(0, 2, 1, 0, center), // 28 ATT_HOLIDAY
+    xf(0, 0, 1, 0, '<alignment horizontal="left" vertical="center" wrapText="1"/>'), // 29 BODY_LEFT_VCENTER
+    xf(0, 0, 0, 0, '<alignment horizontal="left" vertical="center"/>'), // 30 SIGN_LEFT
   ];
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
     + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     + `<numFmts count="5"><numFmt numFmtId="164" formatCode="${escapeXml(xlDate)}"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="[h]:mm"/><numFmt numFmtId="167" formatCode="0.0%"/><numFmt numFmtId="168" formatCode="0.##"/></numFmts>`
     + `<fonts count="${fonts.length}">${fonts.join('')}</fonts>`
-    + '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+    + '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
     + '<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill>'
     + '<fill><patternFill patternType="solid"><fgColor rgb="FF4FC3F7"/><bgColor indexed="64"/></patternFill></fill>'
-    + '<fill><patternFill patternType="solid"><fgColor rgb="FFFFD54F"/><bgColor indexed="64"/></patternFill></fill></fills>'
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FFFFD54F"/><bgColor indexed="64"/></patternFill></fill>'
+    + '<fill><patternFill patternType="solid"><fgColor rgb="FFFEE2E2"/><bgColor indexed="64"/></patternFill></fill></fills>'
     + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${border('000000')}</border></borders>`
     + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
     + `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>`
@@ -489,6 +509,251 @@ function matrixSheet(profile, periodLabel, activities) {
   return sheet;
 }
 
+function formatIndoDateShort(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}`;
+}
+
+function formatIndoRangeHeading(startIso, endIso) {
+  const [y1, m1] = startIso.split('-').map(Number);
+  const [y2, m2] = endIso.split('-').map(Number);
+  if (y1 === y2 && m1 === m2) return `BULAN ${MONTHS[m1 - 1].toUpperCase()} TAHUN ${y1}`;
+  if (y1 === y2) return `BULAN ${MONTHS[m1 - 1].toUpperCase()} - ${MONTHS[m2 - 1].toUpperCase()} TAHUN ${y1}`;
+  return `${MONTHS[m1 - 1].toUpperCase()} ${y1} - ${MONTHS[m2 - 1].toUpperCase()} ${y2}`;
+}
+
+function resolveSpan(periodStart, periodEnd, profile, activities, attendance, now) {
+  if (periodStart && periodEnd) return [periodStart, periodEnd];
+  const dates = [
+    profile.internship_start,
+    profile.internship_end,
+    ...activities.map((a) => a.date),
+    ...attendance.map((a) => a.date),
+  ].filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))).sort();
+  if (dates.length) return [dates[0], dates[dates.length - 1]];
+  return monthRange(now.getUTCFullYear(), now.getUTCMonth() + 1);
+}
+
+function attendanceSheet(profile, periodLabel, periodStart, periodEnd, activities, attendance, now) {
+  const sheet = new Sheet(SHEET_ATTENDANCE);
+  const tag = programTag(profile.program_type);
+  const [startIso, endIso] = resolveSpan(periodStart, periodEnd, profile, activities, attendance, now);
+
+  const title = tag ? `DAFTAR HADIR MAHASISWA ${tag.toUpperCase()}` : 'DAFTAR HADIR MAHASISWA';
+  setMerged(sheet, 1, 1, 1, 5, title, S.TITLE_CENTER);
+  setMerged(sheet, 2, 1, 2, 5, formatIndoRangeHeading(startIso, endIso), S.SUBTITLE_CENTER);
+  sheet.heights.set(1, 20);
+  sheet.heights.set(2, 18);
+
+  sheet.set(4, 1, 'Nama', S.DEFAULT);
+  setMerged(sheet, 4, 2, 4, 5, `: ${profile.full_name || '-'}`, S.DEFAULT);
+  sheet.set(5, 1, 'NIM', S.DEFAULT);
+  setMerged(sheet, 5, 2, 5, 5, `: ${profile.student_id || '-'}`, S.DEFAULT);
+  if (profile.company) {
+    sheet.set(6, 1, 'Instansi', S.DEFAULT);
+    setMerged(sheet, 6, 2, 6, 5, `: ${profile.company}`, S.DEFAULT);
+  }
+
+  const hr = profile.company ? 8 : 7;
+  setMerged(sheet, hr, 1, hr + 1, 1, 'MINGGU KE-', S.HEADER);
+  setMerged(sheet, hr, 2, hr + 1, 2, 'HARI / TANGGAL', S.HEADER);
+  setMerged(sheet, hr, 3, hr, 4, 'WAKTU', S.HEADER);
+  sheet.set(hr + 1, 3, 'DATANG', S.HEADER);
+  sheet.set(hr + 1, 4, 'PULANG', S.HEADER);
+  setMerged(sheet, hr, 5, hr + 1, 5, 'PARAF PEMBIMBING INSTANSI', S.HEADER);
+  sheet.heights.set(hr, 20);
+  sheet.heights.set(hr + 1, 20);
+
+  const attMap = new Map(attendance.map((a) => [a.date, a]));
+  const actDates = new Set(activities.map((a) => a.date));
+
+  const weeks = [];
+  let currentWeekKey = null;
+  let currentDays = [];
+  for (let d = startIso; d <= endIso; d = addDays(d, 1)) {
+    const wd = weekday(d);
+    const hasSundayRecord = wd === 6 && (actDates.has(d) || attMap.has(d));
+    if (wd === 6 && !hasSundayRecord) continue;
+    const wk = addDays(d, -wd);
+    if (wk !== currentWeekKey) {
+      if (currentDays.length) weeks.push(currentDays);
+      currentWeekKey = wk;
+      currentDays = [];
+    }
+    currentDays.push(d);
+  }
+  if (currentDays.length) weeks.push(currentDays);
+
+  let row = hr + 1;
+  weeks.forEach((days, wIdx) => {
+    if (wIdx > 0) {
+      row += 1;
+      for (let c = 1; c <= 5; c += 1) sheet.set(row, c, '', S.BODY_CENTER);
+      sheet.heights.set(row, 10);
+    }
+    const startRow = row + 1;
+    for (const d of days) {
+      row += 1;
+      const att = attMap.get(d);
+      sheet.set(row, 1, wIdx + 1, S.BODY_CENTER);
+      sheet.set(row, 2, `${dayName(d)}, ${formatIndoDateShort(d)}`, S.BODY_LEFT_VCENTER);
+      if (att && att.status !== 'present') {
+        const label = ATTENDANCE_STATUSES[att.status] || att.status;
+        const st = att.status === 'holiday' ? S.ATT_HOLIDAY : S.ATT_ABSENT;
+        setMerged(sheet, row, 3, row, 4, label, st);
+        sheet.set(row, 5, att.note || '', att.status === 'holiday' ? S.BODY_CENTER : S.BODY_LEFT_VCENTER);
+      } else {
+        sheet.set(row, 3, att?.check_in || '', S.BODY_CENTER);
+        sheet.set(row, 4, att?.check_out || '', S.BODY_CENTER);
+        sheet.set(row, 5, att?.note || '', S.BODY_LEFT_VCENTER);
+      }
+      sheet.heights.set(row, 22);
+    }
+    if (row > startRow) {
+      sheet.merges.push(`A${startRow}:A${row}`);
+    }
+  });
+
+  sheet.widths = [12, 27, 13, 13, 28];
+  sheet.landscape = false;
+  sheet.printTitleRow = hr;
+  sheet.printTitleEndRow = hr + 1;
+  sheet.printLast = { col: 5, row };
+  void periodLabel;
+  return sheet;
+}
+
+function formatPeriodicDates(startIso, endIso) {
+  const [y1, m1, d1] = startIso.split('-').map(Number);
+  const [y2, m2, d2] = endIso.split('-').map(Number);
+  if (y1 === y2 && m1 === m2) return `${d1} s.d. ${d2} ${MONTHS[m1 - 1]} ${y1}`;
+  if (y1 === y2) return `${d1} ${MONTHS[m1 - 1]} s.d. ${d2} ${MONTHS[m2 - 1]} ${y1}`;
+  return `${d1} ${MONTHS[m1 - 1]} ${y1} s.d. ${d2} ${MONTHS[m2 - 1]} ${y2}`;
+}
+
+function periodicSheet(profile, periodStart, periodEnd, activities, attendance, now) {
+  const sheet = new Sheet(SHEET_PERIODIC);
+  const tag = programTag(profile.program_type);
+  const title = tag ? `CATATAN KEGIATAN BERKALA ${tag.toUpperCase()}` : 'CATATAN KEGIATAN BERKALA';
+
+  const weekMap = new Map();
+  for (const a of activities) {
+    const wk = addDays(a.date, -weekday(a.date));
+    if (!weekMap.has(wk)) weekMap.set(wk, []);
+    weekMap.get(wk).push(a);
+  }
+  const weekKeys = [...weekMap.keys()].sort();
+  if (!weekKeys.length) {
+    const base = periodStart || todayISO(now);
+    weekKeys.push(addDays(base, -weekday(base)));
+    weekMap.set(weekKeys[0], []);
+  }
+
+  const attDates = new Set(attendance.map((a) => a.date));
+  const lastActivityDate = activities.length ? activities[activities.length - 1].date : null;
+  const signDateIso = periodEnd || profile.internship_end || lastActivityDate || todayISO(now);
+  const signPlace = String(profile.signing_place || '').trim() || DEFAULT_SIGNING_PLACE;
+  const dailyHoursText = String(profile.daily_hours_label || '').trim() || DEFAULT_DAILY_HOURS_LABEL;
+  const supName = String(profile.supervisor || '').trim() || '........................................';
+  const stuName = String(profile.full_name || '').trim() || '........................................';
+
+  let row = 0;
+  weekKeys.forEach((wk, wIdx) => {
+    const wkActs = weekMap.get(wk) || [];
+    const mon = wk;
+    const fri = addDays(mon, 4);
+    const sat = addDays(mon, 5);
+    const sun = addDays(mon, 6);
+    const hasSun = wkActs.some((a) => a.date === sun) || attDates.has(sun);
+    const hasSat = wkActs.some((a) => a.date === sat) || attDates.has(sat);
+    const wEnd = hasSun ? sun : hasSat ? sat : fri;
+    const clipStart = periodStart && mon < periodStart ? periodStart : mon;
+    const clipEnd = periodEnd && wEnd > periodEnd ? periodEnd : wEnd;
+    const hariLabel = hasSun ? 'Senin s.d. Minggu' : hasSat ? 'Senin s.d. Sabtu' : 'Senin s.d. Jumat';
+
+    const titleRow = row + 1;
+    setMerged(sheet, titleRow, 1, titleRow, 6, title, S.TITLE_CENTER);
+    sheet.heights.set(titleRow, 22);
+
+    const meta = [
+      ['Nama', profile.full_name || '-'],
+      ['Hari', hariLabel],
+      ['Tanggal', formatPeriodicDates(clipStart, clipEnd)],
+      ['Lama Pelaksanaan', dailyHoursText],
+    ];
+    meta.forEach(([label, val], mIdx) => {
+      const mr = titleRow + 2 + mIdx;
+      setMerged(sheet, mr, 1, mr, 2, label, S.DEFAULT);
+      setMerged(sheet, mr, 3, mr, 6, `: ${val}`, S.DEFAULT);
+      sheet.heights.set(mr, 18);
+    });
+
+    const hr = titleRow + 7;
+    sheet.set(hr, 1, 'No.', S.HEADER);
+    setMerged(sheet, hr, 2, hr, 3, 'URAIAN KEGIATAN', S.HEADER);
+    sheet.set(hr, 4, 'KUANTITAS', S.HEADER);
+    sheet.set(hr, 5, 'HASIL', S.HEADER);
+    sheet.set(hr, 6, 'KET.', S.HEADER);
+    sheet.heights.set(hr, 22);
+
+    const itemMap = new Map();
+    const items = [];
+    for (const a of wkActs) {
+      const t = String(a.title || '').trim() || '-';
+      const k = t.toLowerCase();
+      let item = itemMap.get(k);
+      if (!item) {
+        item = { title: t, count: 0, minutes: 0, results: [] };
+        itemMap.set(k, item);
+        items.push(item);
+      }
+      item.count += 1;
+      item.minutes += a.duration_minutes || 0;
+      const resText = String(a.result || '').trim();
+      if (resText && !item.results.includes(resText)) item.results.push(resText);
+    }
+
+    const rowCount = Math.max(5, items.length);
+    row = hr;
+    for (let i = 0; i < rowCount; i += 1) {
+      row += 1;
+      const item = items[i];
+      sheet.set(row, 1, i + 1, S.BODY_CENTER);
+      if (item) {
+        const resStr = item.results.join('; ');
+        setMerged(sheet, row, 2, row, 3, item.title, S.BODY);
+        sheet.set(row, 4, `${item.count}x (${roundHours(item.minutes)} jam)`, S.BODY_CENTER);
+        sheet.set(row, 5, resStr, S.BODY);
+        sheet.set(row, 6, '', S.BODY_CENTER);
+        const lines = Math.max(1, Math.ceil(item.title.length / 36), Math.ceil(resStr.length / 22));
+        sheet.heights.set(row, Math.max(24, lines * 16 + 6));
+      } else {
+        setMerged(sheet, row, 2, row, 3, '', S.BODY);
+        for (let c = 4; c <= 6; c += 1) sheet.set(row, c, '', S.BODY);
+        sheet.heights.set(row, 24);
+      }
+    }
+
+    const dateRow = row + 2;
+    setMerged(sheet, dateRow, 5, dateRow, 6, `${signPlace}, ${formatIndoDateShort(signDateIso)}`, S.SIGN_CENTER);
+    setMerged(sheet, dateRow + 1, 2, dateRow + 1, 3, 'Mengetahui', S.SIGN_LEFT);
+    setMerged(sheet, dateRow + 2, 2, dateRow + 2, 3, 'Pembimbing Industri atau Instansi,', S.SIGN_LEFT);
+    setMerged(sheet, dateRow + 2, 5, dateRow + 2, 6, 'Yang membuat,', S.SIGN_CENTER);
+    setMerged(sheet, dateRow + 6, 2, dateRow + 6, 3, `(${supName})`, S.SIGN_LEFT);
+    setMerged(sheet, dateRow + 6, 5, dateRow + 6, 6, `(${stuName})`, S.SIGN_CENTER);
+
+    row = dateRow + 6;
+    if (wIdx < weekKeys.length - 1) {
+      sheet.rowBreaks.push(row);
+    }
+  });
+
+  sheet.widths = [5, 13, 30, 15, 24, 12];
+  sheet.landscape = false;
+  sheet.printLast = { col: 6, row };
+  return sheet;
+}
+
 // ------------------------------------------------------------------ paket
 const quote = (name) => `'${name.replaceAll("'", "''")}'`;
 
@@ -522,7 +787,8 @@ function workbookXml(sheets) {
  * @returns {Promise<Uint8Array>}
  */
 export async function buildWorkbook(JSZip, {
-  profile = {}, periodLabel = '', activities = [], tasks = [], summary, dateFormat = DEFAULT_DATE_FORMAT,
+  profile = {}, periodLabel = '', periodStart = null, periodEnd = null,
+  activities = [], tasks = [], attendance = [], summary, dateFormat = DEFAULT_DATE_FORMAT,
   sheets = ALL_SHEETS, now = new Date(),
 }) {
   const wanted = ALL_SHEETS.filter((n) => sheets.includes(n));
@@ -535,6 +801,8 @@ export async function buildWorkbook(JSZip, {
     [SHEET_TASKS]: () => tasksSheet(profile, periodLabel, tasks),
     [SHEET_REFLECTION]: () => reflectionSheet(periodLabel, activities),
     [SHEET_MATRIX]: () => matrixSheet(profile, periodLabel, activities),
+    [SHEET_ATTENDANCE]: () => attendanceSheet(profile, periodLabel, periodStart, periodEnd, activities, attendance, now),
+    [SHEET_PERIODIC]: () => periodicSheet(profile, periodStart, periodEnd, activities, attendance, now),
   };
   const built = wanted.map((n) => builders[n]());
   const tag = programTag(profile.program_type);

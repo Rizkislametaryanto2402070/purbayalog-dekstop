@@ -1,4 +1,4 @@
-import { APP_FULL_NAME, APP_NAME, STATUSES } from './core/config.js';
+import { ABSENT_ATTENDANCE_STATUSES, APP_FULL_NAME, APP_NAME, ATTENDANCE_STATUSES, STATUSES } from './core/config.js';
 import { loadState } from './core/backup.js';
 import { DAYS_SHORT, MONTHS, MONTHS_SHORT, formatDate, monthRange, todayISO, weekday } from './core/dates.js';
 import { emptyState, DataStore, deadlineState } from './core/store.js';
@@ -10,6 +10,7 @@ import { messageDialog, toast } from './ui/widgets.js';
 import { dashboardPage } from './ui/pages/dashboard.js';
 import { formPage } from './ui/pages/form.js';
 import { historyPage } from './ui/pages/history.js';
+import { attendancePage } from './ui/pages/attendance.js';
 import { tasksPage } from './ui/pages/tasks.js';
 import { reportsPage } from './ui/pages/reports.js';
 import { settingsPage } from './ui/pages/settings.js';
@@ -20,6 +21,7 @@ const PAGES = {
   dashboard: { label: 'Dashboard', icon: 'dashboard', create: dashboardPage },
   form: { label: 'Catat Kegiatan', icon: 'form', create: formPage },
   history: { label: 'Riwayat', icon: 'history', create: historyPage },
+  attendance: { label: 'Kehadiran', icon: 'attendance', create: attendancePage },
   tasks: { label: 'Tugas', icon: 'tasks', create: tasksPage },
   reports: { label: 'Laporan', icon: 'reports', create: reportsPage },
   settings: { label: 'Pengaturan', icon: 'settings', create: settingsPage },
@@ -80,6 +82,9 @@ function buildContext(store) {
       store.setTheme(mode);
       applyTheme(mode);
       ctx.current?.syncTheme?.(mode);
+      renderRightPanel(ctx);
+    },
+    refreshSidebar() {
       renderRightPanel(ctx);
     },
     afterRestore() {
@@ -242,6 +247,7 @@ function renderRightPanel(ctx) {
   const deadlineDates = new Set(
     store.listTasks().filter((t) => t.status !== 'done' && t.deadline && t.deadline >= firstIso && t.deadline <= lastIso).map((t) => t.deadline)
   );
+  const attMap = store.attendanceMap();
 
   const showSelectedDay = ctx.selectedDate.startsWith(ctx.calMonth);
   const calTitleMain = showSelectedDay
@@ -264,16 +270,24 @@ function renderRightPanel(ctx) {
     const iso = `${ctx.calMonth}-${String(day).padStart(2, '0')}`;
     const actCount = actCounts.get(iso) || 0;
     const hasDeadline = deadlineDates.has(iso);
+    const att = attMap.get(iso);
+    const isAbsent = Boolean(att && ABSENT_ATTENDANCE_STATUSES.includes(att.status));
+    const isHoliday = att?.status === 'holiday';
     const isSelected = iso === ctx.selectedDate;
     const isToday = iso === today;
 
     let cls = 'cal-day tabular-nums';
-    if (isSelected) cls += ' amber-mark';
+    if (isSelected) {
+      cls += ' amber-mark';
+      if (isAbsent) cls += ' has-absent-mark';
+    } else if (isAbsent) cls += ' is-absent';
+    else if (isHoliday) cls += ' is-holiday';
     else if (hasDeadline) cls += ' has-deadline';
     else if (actCount > 0) cls += ' has-act';
     if (isToday && !isSelected) cls += ' is-today';
 
     const titleParts = [formatDate(iso, store.dateFormat)];
+    if (att) titleParts.push(`${ATTENDANCE_STATUSES[att.status]}${att.note ? ` (${att.note})` : ''}`);
     if (actCount > 0) titleParts.push(`${actCount} kegiatan`);
     if (hasDeadline) titleParts.push('Deadline tugas');
 
@@ -286,7 +300,12 @@ function renderRightPanel(ctx) {
         'aria-label': titleParts.join(', '),
         onclick: () => {
           ctx.selectedDate = iso;
-          ctx.navigate('history', { date: iso, search: '' });
+          if (ctx.currentKey === 'attendance' && ctx.current?.selectDate) {
+            ctx.current.selectDate(iso);
+            renderRightPanel(ctx);
+          } else {
+            ctx.navigate('history', { date: iso, search: '' });
+          }
         },
       })
     );
@@ -396,6 +415,7 @@ function renderRightPanel(ctx) {
         { class: 'cal-legend' },
         h('span', { class: 'cal-legend-item' }, h('span', { class: 'cal-legend-dot', style: 'background:var(--teal-700)' }), 'Kegiatan'),
         h('span', { class: 'cal-legend-item' }, h('span', { class: 'cal-legend-dot', style: 'background:var(--coral-500)' }), 'Deadline'),
+        h('span', { class: 'cal-legend-item' }, h('span', { class: 'cal-legend-dot', style: 'background:var(--absent-dot)' }), 'Tidak Hadir'),
         h('span', { class: 'cal-legend-item' }, h('span', { class: 'cal-legend-dot', style: 'background:var(--amber-500)' }), 'Dipilih')
       )
     ),

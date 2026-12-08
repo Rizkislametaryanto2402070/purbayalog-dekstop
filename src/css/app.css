@@ -27,6 +27,12 @@
   --coral-100: #FDECE8;
   --coral-800: #9E3420;
 
+  --absent-bg: #FEE2E2;
+  --absent-ink: #B91C1C;
+  --absent-dot: #DC2626;
+  --holiday-bg: #E2E8F0;
+  --holiday-ink: #475569;
+
   --ink-primary: #102825;
   --ink-secondary: #48625E;
   --ink-muted: #7B928E;
@@ -91,6 +97,12 @@
   --coral-500: #E56B54;
   --coral-100: #351B16;
   --coral-800: #F79F8E;
+
+  --absent-bg: #4A1919;
+  --absent-ink: #FCA5A5;
+  --absent-dot: #F87171;
+  --holiday-bg: #1E293B;
+  --holiday-ink: #CBD5E1;
 
   --ink-primary: #ECF5F3;
   --ink-secondary: #AFC5C1;
@@ -1395,6 +1407,26 @@ td .actions {
   color: var(--teal-700);
 }
 
+.calendar button.day.is-absent {
+  background-color: var(--absent-bg);
+  border-color: var(--absent-dot);
+  color: var(--absent-ink);
+}
+
+.calendar button.day.is-absent small {
+  color: var(--absent-ink);
+}
+
+.calendar button.day.is-holiday {
+  background-color: var(--holiday-bg);
+  border-color: var(--holiday-ink);
+  color: var(--holiday-ink);
+}
+
+.calendar button.day.is-holiday small {
+  color: var(--holiday-ink);
+}
+
 .calendar button.day.today {
   box-shadow: inset 0 0 0 2px var(--amber-500);
 }
@@ -1582,6 +1614,31 @@ td .actions {
   background-color: var(--coral-500);
 }
 
+.cal-day.is-absent {
+  background-color: var(--absent-bg);
+  color: var(--absent-ink);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1.5px var(--absent-dot);
+}
+
+.cal-day.is-absent::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--absent-dot);
+}
+
+.cal-day.is-holiday {
+  background-color: var(--holiday-bg);
+  color: var(--holiday-ink);
+  font-weight: 600;
+}
+
 .cal-day.amber-mark {
   background-color: var(--amber-500);
   color: #1A1400;
@@ -1589,15 +1646,32 @@ td .actions {
   box-shadow: none;
 }
 
+.cal-day.amber-mark.has-absent-mark {
+  box-shadow: inset 0 0 0 2px var(--absent-dot);
+}
+
 .cal-day.amber-mark::after {
   background-color: #1A1400;
+}
+
+.cal-day.amber-mark.has-absent-mark::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: var(--absent-dot);
 }
 
 .cal-legend {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-top: 10px;
   font-size: 10.5px;
   color: var(--ink-muted);

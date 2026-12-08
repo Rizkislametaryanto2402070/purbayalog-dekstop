@@ -1,3 +1,4 @@
+import { ABSENT_ATTENDANCE_STATUSES, ATTENDANCE_STATUSES } from '../../core/config.js';
 import {
   DAYS_SHORT,
   addDays,
@@ -19,7 +20,7 @@ export function historyPage(ctx, params = {}) {
   const { store } = ctx;
   const fmt = (d) => formatDate(d, store.dateFormat);
   const example = fmt('2026-12-31');
-  const state = { page: 1, view: 'table', month: todayISO().slice(0, 7) };
+  const state = { page: 1, view: 'table', month: params.date ? params.date.slice(0, 7) : (ctx.calMonth || todayISO().slice(0, 7)) };
 
   const search = field({
     label: 'Cari nama kegiatan',
@@ -207,17 +208,23 @@ export function historyPage(ctx, params = {}) {
       state.month = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
       render();
     };
+    const attMap = store.attendanceMap();
     const cells = [...DAYS_SHORT.map((d) => h('div', { class: 'dow', text: d }))];
     for (let i = 0; i < weekday(first); i += 1) cells.push(h('div', { class: 'blank' }));
     for (let d = first; d <= last; d = addDays(d, 1)) {
       const e = byDay.get(d);
+      const att = attMap.get(d);
+      const isAbsent = Boolean(att && ABSENT_ATTENDANCE_STATUSES.includes(att.status));
+      const isHoliday = att?.status === 'holiday';
+      const statusText = att && att.status !== 'present' ? ATTENDANCE_STATUSES[att.status] : '';
+      const subText = statusText && e ? `${statusText} · ${e.n} keg.` : statusText || (e ? `${e.n} kegiatan` : '');
       cells.push(
         h(
           'button',
           {
             type: 'button',
-            class: `day tabular-nums ${e ? 'has' : ''} ${d === todayISO() ? 'today' : ''}`.trim(),
-            'aria-label': `${longDate(d)}${e ? `, ${e.n} kegiatan` : ', tidak ada kegiatan'}`,
+            class: `day tabular-nums ${isAbsent ? 'is-absent' : isHoliday ? 'is-holiday' : e ? 'has' : ''} ${d === todayISO() ? 'today' : ''}`.trim(),
+            'aria-label': `${longDate(d)}${statusText ? `, ${statusText}` : ''}${e ? `, ${e.n} kegiatan` : ''}`,
             onclick: () => {
               from.control.value = fmt(d);
               to.control.value = fmt(d);
@@ -227,7 +234,7 @@ export function historyPage(ctx, params = {}) {
             },
           },
           h('b', { text: String(Number(d.slice(8))) }),
-          e ? h('small', { text: `${e.n} kegiatan` }) : null
+          subText ? h('small', { text: subText }) : null
         )
       );
     }

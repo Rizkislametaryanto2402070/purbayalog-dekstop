@@ -14,8 +14,17 @@ export function settingsPage(ctx) {
   const example = fmt('2026-12-31');
 
   // ---- profil
+  const PROFILE_PLACEHOLDERS = {
+    daily_hours_label: 'Contoh: 8 jam praktik per hari',
+    signing_place: 'Contoh: Tegal',
+  };
   const pf = {};
-  for (const [key, label] of PROFILE_FIELDS) pf[key] = field({ label, control: textInput({ value: profile[key] || '' }) });
+  for (const [key, label] of PROFILE_FIELDS) {
+    pf[key] = field({
+      label,
+      control: textInput({ value: profile[key] || '', placeholder: PROFILE_PLACEHOLDERS[key] || '' }),
+    });
+  }
   pf.program_type = field({
     label: 'Jenis program',
     help: 'Menyesuaikan judul & nama file laporan Excel (opsional)',
