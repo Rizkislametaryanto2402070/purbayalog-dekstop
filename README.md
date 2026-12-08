@@ -2,7 +2,7 @@
 
 # PurbayaLog
 
-Aplikasi desktop pencatat logbook aktivitas harian, manajemen tugas, dan pembuat laporan Excel otomatis untuk mahasiswa **Politeknik Purbaya** (MBKM, PKL, maupun Magang).
+Aplikasi desktop pencatat logbook aktivitas harian, kehadiran, manajemen tugas, dan pembuat laporan Excel otomatis untuk mahasiswa **Politeknik Purbaya** (MBKM, PKL, maupun Magang).
 
 Berjalan **100% offline** di komputer pribadi, tanpa internet, dan dikemas menjadi file installer `.exe` untuk Windows.
 
@@ -36,13 +36,58 @@ PurbayaLog memisahkan antarmuka ringan di sisi frontend dengan lapisan I/O nativ
 
 ## Tampilan Aplikasi
 
+Screenshot diambil langsung dari aplikasi (mode pengembangan browser) menggunakan data yang sedang tercatat.
+
+### Dashboard
+
 | Mode Terang | Mode Gelap |
 |---|---|
-| ![Dashboard Mode Terang](docs/screenshots/app-dashboard-light.jpg) | ![Dashboard Mode Gelap](docs/screenshots/app-dashboard-dark.jpg) |
+| ![Dashboard Mode Terang](docs/screenshots/app-dashboard-light.png) | ![Dashboard Mode Gelap](docs/screenshots/app-dashboard-dark.png) |
 
-### Output Laporan Excel (`.xlsx`)
+### Halaman Utama
 
-![Output Excel Matriks Program](docs/screenshots/excel-matriks-program.png)
+| Catat Kegiatan | Riwayat & Kalender |
+|---|---|
+| ![Catat Kegiatan](docs/screenshots/app-form-light.png) | ![Riwayat & Kalender](docs/screenshots/app-history-light.png) |
+
+| Kehadiran | Manajemen Tugas |
+|---|---|
+| ![Kehadiran](docs/screenshots/app-attendance-light.png) | ![Manajemen Tugas](docs/screenshots/app-tasks-light.png) |
+
+| Laporan & Rekap | Pengaturan |
+|---|---|
+| ![Laporan & Rekap](docs/screenshots/app-reports-light.png) | ![Pengaturan](docs/screenshots/app-settings-light.png) |
+
+### Kalender Riwayat & Validasi Formulir
+
+| Riwayat (Tampilan Kalender) | Validasi Formulir |
+|---|---|
+| ![Kalender Riwayat](docs/screenshots/app-history-calendar-light.png) | ![Validasi Formulir Catat Kegiatan](docs/screenshots/app-form-error-light.png) |
+
+### Output Laporan Excel (`.xlsx` — 7 Sheet Siap Print)
+
+Screenshot menampilkan halaman pertama setiap sheet. Workbook lengkap tetap memuat seluruh data dan halaman cetak sesuai periode yang dipilih.
+
+#### 1. Data Kegiatan
+![Data Kegiatan](docs/screenshots/excel-01-data-kegiatan.png)
+
+#### 2. Rekapitulasi
+![Rekapitulasi](docs/screenshots/excel-02-rekapitulasi.png)
+
+#### 3. Daftar Tugas
+![Daftar Tugas](docs/screenshots/excel-03-daftar-tugas.png)
+
+#### 4. Refleksi
+![Refleksi](docs/screenshots/excel-04-refleksi.png)
+
+#### 5. Matriks Program
+![Matriks Program](docs/screenshots/excel-05-matriks-program.png)
+
+#### 6. Daftar Hadir
+![Daftar Hadir](docs/screenshots/excel-06-daftar-hadir.png)
+
+#### 7. Catatan Berkala
+![Catatan Berkala](docs/screenshots/excel-07-catatan-berkala.png)
 
 ---
 
