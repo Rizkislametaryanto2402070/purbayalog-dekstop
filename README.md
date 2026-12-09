@@ -115,7 +115,7 @@ Screenshot menampilkan halaman pertama setiap sheet. Workbook lengkap tetap memu
 Bagi rekan mahasiswa yang ingin langsung menggunakan aplikasi tanpa menginstal perangkat pengembang:
 
 1. Buka halaman **Releases** pada repository ini.
-2. Unduh file **`PurbayaLog_1.0.0_x64-setup.exe`** *(atau versi `.msi` jika diperlukan)*.
+2. Unduh file **`PurbayaLog_1.1.0_x64-setup.exe`** *(atau versi `.msi` jika diperlukan)*.
 3. Jalankan installer dan ikuti langkah pemasangan hingga selesai.
 
 > Jika muncul peringatan *Windows protected your PC* (SmartScreen) karena aplikasi belum ditandatangani dengan sertifikat berbayar, klik **More info** lalu pilih **Run anyway**.

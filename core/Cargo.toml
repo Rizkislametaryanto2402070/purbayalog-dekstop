@@ -1,6 +1,6 @@
 [package]
 name = "magang-core"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "Inti penyimpanan PurbayaLog: tulis atomik, backup pengaman, validasi jalur. Hanya memakai std."
 license = "MIT"

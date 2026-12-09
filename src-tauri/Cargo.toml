@@ -1,6 +1,6 @@
 [package]
 name = "purbayalog"
-version = "1.0.0"
+version = "1.1.0"
 description = "PurbayaLog - Logbook Aktivitas Mahasiswa Politeknik Purbaya"
 authors = ["Politeknik Purbaya"]
 edition = "2021"

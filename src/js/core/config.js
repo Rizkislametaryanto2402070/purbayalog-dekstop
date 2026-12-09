@@ -1,7 +1,7 @@
 // Konfigurasi dan konstanta domain MagangLog (sama dengan versi Python).
 export const APP_NAME = 'PurbayaLog';
 export const APP_FULL_NAME = 'Logbook Aktivitas Mahasiswa';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 export const SCHEMA_VERSION = 1;
 
 export const PROGRAM_TYPES = Object.freeze({
